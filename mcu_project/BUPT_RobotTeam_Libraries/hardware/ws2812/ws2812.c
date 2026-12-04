@@ -4,7 +4,7 @@
 
 /* USER CODE BEGIN WS2812Config */
 
-# define MY_WS2812_MAX_NUM 32	// WS2812灯带LED数量
+# define MY_WS2812_MAX_NUM 39	// WS2812灯带LED数量
 # define MY_WS2812_RST_NUM 300	// WS2812复位信号长度
 # define WS2812_SET 71			// 逻辑1对应的CCR值（85 / 125 * 105）
 # define WS2812_RSET 34			// 逻辑0对应的CCR值（40 / 125 * 105）
