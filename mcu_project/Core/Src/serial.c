@@ -9,17 +9,17 @@
 /* USER CODE BEGIN SerialConfig */
 
 /* 第1步: 如果使用DMA辅助传输，需要在此处extern DMA句柄(extern自usart.c) */
-extern DMA_HandleTypeDef hdma_usart2_rx, hdma_usart2_tx;
+extern DMA_HandleTypeDef hdma_usart2_rx, hdma_usart2_tx, hdma_usart3_rx, hdma_usart3_tx;
 
 /* 第2步: 将使用到的串口句柄(&huartx)填入此数组下标为x的位置，未使用的串口位置填入0 */
-UART_HandleTypeDef* UART_HandleMap[ MAX_UART_PORT_NUM + 1 ] = {0, 0, &huart2, 0, 0, 0};
+UART_HandleTypeDef* UART_HandleMap[ MAX_UART_PORT_NUM + 1 ] = {0, 0, &huart2, &huart3, 0, 0};
 
 /* 第3步: 将使用到的串口DMA句柄(&hdma_usartx_rx, &hdma_usartx_tx)填入此数组下标为x的位置，未使用的位置填入0 */
 DMA_HandleTypeDef* DMA_HandleMap[ MAX_UART_PORT_NUM + 1 ][2] = {
 	{0, 0},
 	{0, 0},
 	{&hdma_usart2_rx, &hdma_usart2_tx},
-	{0, 0},
+	{&hdma_usart3_rx, &hdma_usart3_tx},
 	{0, 0},
 	{0, 0}
 };

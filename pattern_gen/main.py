@@ -19,8 +19,8 @@ if sys.platform == "win32":
 
 CFG = "config.json"
 OUT_DIR = "pics"            # 预览图输出文件夹
-OUT_C = "../keil_project/Core/BUPT_RobotTeam_Libraries/hardware/fan/pattern.c"   # 点阵数组输出.c文件
-OUT_H = "../keil_project/Core/BUPT_RobotTeam_Libraries/hardware/fan/pattern.h"   # 点阵数组输出.h文件
+OUT_C = "../mcu_project/Core/BUPT_RobotTeam_Libraries/hardware/fan/pattern.c"   # 点阵数组输出.c文件
+OUT_H = "../mcu_project/Core/BUPT_RobotTeam_Libraries/hardware/fan/pattern.h"   # 点阵数组输出.h文件
 
 BLACK = (0, 0, 0)
 GRAY = (40, 40, 40)     # 无效区域颜色
@@ -32,12 +32,10 @@ DOT_R = 1.5             # 可视化时每个 LED 点的半径
 DIM_FACTOR = 0.5    # 圆心处亮度系数（靠中心的点密集，调暗）
 BRIGHT_FACTOR = 1.2  # 边缘处亮度系数（靠边缘的点稀疏，调亮）
 
-
 def load_config():
     with open(CFG, encoding="utf-8") as f:
         cfg = json.load(f)
-    return cfg["led_num"], cfg["divide_num"], cfg["pattern_files"]
-
+    return cfg["led_num"], cfg["divide_num"], cfg["pattern_files"], cfg["do_save_to_mcu_project"]
 
 def led_xy(i, j, led_num, divide_num):
     """第 i 条半径上第 j 个 LED 在图片中的坐标 (x, y)。
@@ -49,7 +47,6 @@ def led_xy(i, j, led_num, divide_num):
     theta = 2 * math.pi * i / divide_num
     r = j * RADIUS / (led_num - 1) if led_num > 1 else 0
     return cx + r * math.cos(theta), cy - r * math.sin(theta)
-
 
 def region_color(px, w, h, x, y):
     """3*3 区域 -> 颜色：取以 (x, y) 为中心的 3*3 区域的平均颜色。
@@ -68,7 +65,6 @@ def region_color(px, w, h, x, y):
             bs += b
     return rs // 9, gs // 9, bs // 9
 
-
 def adjust_color(rgb, dist):
     """(原颜色, 离中心距离) -> 最终颜色：近中心调暗，近边缘调亮。
 
@@ -77,7 +73,6 @@ def adjust_color(rgb, dist):
     t = dist / RADIUS  # 0 为圆心，1 为圆周
     factor = DIM_FACTOR + (BRIGHT_FACTOR - DIM_FACTOR) * t
     return tuple(min(max(int(round(c * factor)), 0), 255) for c in rgb)
-
 
 def remove_invalid(img):
     """把无效区域灰色改为全黑，避免其被采样进点阵。
@@ -93,7 +88,6 @@ def remove_invalid(img):
                 px[x, y] = (0, 0, 0)
     return px
 
-
 def pattern_rows(img, led_num, divide_num):
     """单张图片 -> 点阵数组 [半径序号][LED 序号] = (r, g, b)。"""
     px = remove_invalid(img)
@@ -107,7 +101,6 @@ def pattern_rows(img, led_num, divide_num):
             row.append(adjust_color(color, dist))
         rows.append(row)
     return rows
-
 
 def save_preview(img, rows, led_num, divide_num, src):
     """把转换结果可视化，存到 pics/<原名>_pattern.png。"""
@@ -126,9 +119,45 @@ def save_preview(img, rows, led_num, divide_num, src):
     out.save(out_png)
     return out_png
 
+def save_to_mcu_project(pattern_files, patterns, led_num, divide_num, pattern_num):
+    # 输出C数组
+        with open(OUT_C, "w", encoding="utf-8") as f:
+            f.write('# include "pattern.h"\n\n')
+            f.write("const uint8_t pattern[PATTERN_NUM][DIVIDE_NUM][LED_NUM][3] = {\n")
+            for src, rows in zip(pattern_files, patterns):
+                stem = os.path.splitext(os.path.basename(src))[0]
+                f.write("\n    /* %s */\n" % stem)
+                f.write("    {\n")
+                for row in rows:
+                    entries = ", ".join("{%d, %d, %d}" % c for c in row)
+                    f.write("        {" + entries + "},\n")
+                f.write("    },\n")
+            f.write("};\n")
+    
+        # 输出数组长度等信息到h文件
+        with open(OUT_H, "w", encoding="utf-8") as f:
+            f.write(
+                f"""# ifndef __PATTERN_H__
+    # define __PATTERN_H__
+    
+    # include <stdint.h>
+    
+    # define LED_NUM {led_num}
+    # define DIVIDE_NUM {divide_num}
+    # define PATTERN_NUM {pattern_num}
+    
+    extern const uint8_t pattern[PATTERN_NUM][DIVIDE_NUM][LED_NUM][3];
+    
+    # endif
+    """
+            )
+    
+        print(f"led_num={led_num}, divide_num={divide_num}, pattern_num={pattern_num}, "
+              f"数组长度={pattern_num * divide_num * led_num * 3}")
+        print(f"已生成: {OUT_C}, {OUT_H}")
 
 def main():
-    led_num, divide_num, pattern_files = load_config()
+    led_num, divide_num, pattern_files, do_save_to_mcu_project = load_config()
     pattern_num = len(pattern_files)
 
     # 按 json 中的顺序逐张转换
@@ -139,45 +168,11 @@ def main():
         rows = pattern_rows(img, led_num, divide_num)
         patterns.append(rows)
         previews.append(save_preview(img, rows, led_num, divide_num, src))
-
-    # 输出C数组
-    with open(OUT_C, "w", encoding="utf-8") as f:
-        f.write('# include "pattern.h"\n\n')
-        f.write("const uint8_t pattern[PATTERN_NUM][DIVIDE_NUM][LED_NUM][3] = {\n")
-        for src, rows in zip(pattern_files, patterns):
-            stem = os.path.splitext(os.path.basename(src))[0]
-            f.write("\n    /* %s */\n" % stem)
-            f.write("    {\n")
-            for row in rows:
-                entries = ", ".join("{%d, %d, %d}" % c for c in row)
-                f.write("        {" + entries + "},\n")
-            f.write("    },\n")
-        f.write("};\n")
-
-    # 输出数组长度等信息到h文件
-    with open(OUT_H, "w", encoding="utf-8") as f:
-        f.write(
-            f"""# ifndef __PATTERN_H__
-# define __PATTERN_H__
-
-# include <stdint.h>
-
-# define LED_NUM {led_num}
-# define DIVIDE_NUM {divide_num}
-# define PATTERN_NUM {pattern_num}
-
-extern const uint8_t pattern[PATTERN_NUM][DIVIDE_NUM][LED_NUM][3];
-
-# endif
-"""
-        )
-
-    print(f"led_num={led_num}, divide_num={divide_num}, pattern_num={pattern_num}, "
-          f"数组长度={pattern_num * divide_num * led_num * 3}")
-    print(f"已生成: {OUT_C}, {OUT_H}")
     for p in previews:
         print(f"预览图: {p}")
 
+    if do_save_to_mcu_project:
+        save_to_mcu_project(pattern_files, patterns, led_num, divide_num, pattern_num)
 
 if __name__ == "__main__":
     main()

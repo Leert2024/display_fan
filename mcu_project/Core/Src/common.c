@@ -12,6 +12,7 @@
 # include "SimpleLib/core/soft_timer.h"
 
 # include "hardware/fan/fan.h"
+# include "hardware/fan/stream_lower.h"
 
 void User_Init(void){
 	HAL_Delay(3000);	// 等待电机上电
@@ -40,6 +41,7 @@ void User_Tasks(void){
 }
 
 uint8_t RxDataCallback(uint8_t index, uint8_t* buf, uint32_t len){
+	StreamLower_RecvCallback(index, buf, len);	// 处理视频流（内部按串口索引过滤）
 	CMD_RecvCallback(index, (char*)buf, len);
 	return 1;
 }

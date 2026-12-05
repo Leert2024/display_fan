@@ -1,15 +1,19 @@
 # include "fan.h"
 # include "main.h"
 # include "pattern.h"
+# include "stream_lower.h"
 # include "hardware/ws2812/ws2812.h"
 # include "MotorLib/M2006.h"
 # include "SimpleLib/core/soft_timer.h"
 
+# define VIDEO_MODE
+// # define PIC_MODE
+
 # define FAN_MOTOR_ID 2 // 风扇电机ID
-# define MOTOR_MAX_SPEED 60.0
+# define MOTOR_MAX_SPEED 480.0
 # define ACC_TIME 5000	// 加速用时
-# define PATTERN_VEL 10	// 图片旋转速度(rpm)
-# define SWITCH_PERIOD  (60000 / PATTERN_VEL)	// 图片切换间隔
+# define PATTERN_VEL 0.05	// 图片旋转速度(rpm)
+# define SWITCH_PERIOD  4000	// 图片切换间隔
 # define SWITCH_TIME    1000    // 图片切换耗时
 
 uint32_t acc_start_tick = 0;	// 电机加速开始时间
@@ -19,6 +23,10 @@ static uint8_t pattern_index = 0;	// 当前在播放哪一张图案
 static uint8_t old_pattern_index = 0;	// 先前播放的图案
 
 uint16_t pos_piece = 0;	// 当前位置片
+
+# ifdef VIDEO_MODE
+static const uint8_t blank_pattern[DIVIDE_NUM][LED_NUM][3];	// 无视频帧时用于清屏
+# endif
 
 /**
  * @brief	加1取模
@@ -66,11 +74,16 @@ static uint8_t switch_pattern(uint16_t cycle_count){
 
 void Fan_Init(void){
 	M2006_Init(FAN_MOTOR_ID);
+# ifdef VIDEO_MODE
+	StreamLower_Init();
+# endif
 	if(PATTERN_VEL != 0){
 		uint32_t rotate_period = (uint32_t)(60000.0 / (float)(PATTERN_VEL * DIVIDE_NUM));
 		SoftTimer_Start(rotate_period, rotate);
 	}
+# ifdef PIC_MODE
 	SoftTimer_Start(SWITCH_PERIOD, switch_pattern);
+# endif
 	acc_start_tick = HAL_GetTick();
 }
 
@@ -79,6 +92,7 @@ void Fan_Init(void){
  * @return	当前需要显示的图案（数组首地址）
  */
 static uint8_t* get_pattern(void){
+# ifdef PIC_MODE
 	/* 切换动画处理 */
 	uint8_t display_pattern_index;
 	if(pattern_index != old_pattern_index){
@@ -105,6 +119,11 @@ static uint8_t* get_pattern(void){
 		display_pattern_index = pattern_index;
 	}
 	return (uint8_t*)pattern[display_pattern_index];
+# endif
+# ifdef VIDEO_MODE
+	uint8_t* video_pattern = StreamLower_GetPattern();
+	return video_pattern ? video_pattern : (uint8_t*)blank_pattern;
+# endif
 }
 
 /**

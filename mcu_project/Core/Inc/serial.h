@@ -3,7 +3,7 @@
 
 # include "main.h"
 
-# define UART_RX_BUF_SIZE    128  // 单个接收缓冲区的大小
+# define UART_RX_BUF_SIZE    256  // 单个接收缓冲区的大小
 # define UART_TX_BUF_SIZE    128  // 单个发送缓冲区的大小
 # define MAX_UART_BUF_NUM    4   // 缓冲队列含有的Buffer数量(即最多存储的消息条数)
 
